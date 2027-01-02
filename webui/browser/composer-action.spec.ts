@@ -47,6 +47,15 @@ async function verifyAttachmentChips(page: Page, { width, dark, variant, touch }
   await page.setViewportSize({ width, height: 800 });
   await page.goto(`/browser/fixture.html?case=composer-action&composerVariant=${variant}`);
   await page.locator("html").evaluate((node, enabled) => node.classList.toggle("dark", enabled), dark);
+  if (!touch) {
+    const attach = page.getByRole("button", { name: "Attach files" });
+    const icon = attach.locator("svg");
+    const idleColor = await icon.evaluate(node => getComputedStyle(node).color);
+    await attach.hover();
+    await expect(icon).not.toHaveCSS("color", idleColor);
+    await expect(icon).not.toHaveCSS("transform", "none");
+    await expect(attach).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  }
   const files = [
     await imageFile(page, "white.png", "#fff"),
     await imageFile(page, "dark.png", "#111"),

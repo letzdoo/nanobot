@@ -770,7 +770,7 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
         >
           <div className="thread-composer-footer-primary flex min-w-0 flex-1 basis-0 items-center gap-1">
             <input ref={fileInputRef} type="file" accept={ACCEPT_ATTR} multiple hidden onChange={onFilePick} />
-            <Button {...toolButton} disabled={interactionDisabled || full}
+            <Button {...toolButton} className={`${toolButton.className} hover:bg-transparent`} disabled={interactionDisabled || full}
               aria-label={t("thread.composer.attachImage")} onClick={() => fileInputRef.current?.click()}>
               <AttachIcon className="h-3.5 w-3.5" />
             </Button>
