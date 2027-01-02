@@ -309,7 +309,7 @@ function ProvidersSettingsContent(props: ProvidersSettingsProps) {
     const saving = providerSaving === name;
     const operation = saving ? props.providerOperation?.action : undefined;
     const oauth = provider?.auth_type === "oauth";
-    const advanced = !oauth || name === "openai_codex" || name === "xai_grok";
+    const advanced = !oauth || !!provider.advanced_fields?.length;
     const oauthDirty = oauth && (changes.useProxy !== undefined || form.extraBody.trim() !== saved.extraBody.trim());
     const support = providerSupport(name);
     const feature = support && props.nanobotFeatures?.features.find((item) => item.name === support);
@@ -532,12 +532,15 @@ function OAuthActions({ provider, busy, dirty, remote, operation, signIn, signOu
     : remote && name === "openai_codex" ? t("settings.oauth.codexRemoteSignInHelp")
     : remote && name === "xai_grok" ? t("settings.oauth.remoteSignInHelp")
     : t("settings.oauth.signInHelp");
-  return <div className="flex flex-col gap-3 rounded-floating border border-border/45 bg-background/75 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+  return <div className={cn(
+    "flex rounded-floating border border-border/45 bg-background/75 px-4 py-3",
+    configured ? "flex-wrap items-center gap-2" : "flex-col gap-3 sm:flex-row sm:items-center",
+  )}>
     <div className="min-w-0">
       {!configured && <p className="text-[13px] font-semibold text-foreground">{t("settings.oauth.authentication", "OAuth authentication")}</p>}
       <p className={configured ? "text-[13px] text-foreground" : "mt-1 text-[12px] text-muted-foreground"}>{help}</p>
     </div>
-    <div className="flex shrink-0 justify-end gap-2">
+    <div className="ms-auto flex max-w-full shrink-0 flex-wrap justify-end gap-2">
       {configured && <Button size="sm" variant="ghost" onClick={signOut} disabled={busy} className="rounded-full">
         {signingOut && <LoadingRing className="mr-1.5 h-3.5 w-3.5" />}
         {signingOut ? t("settings.oauth.signingOut", "Signing out...") : t("settings.oauth.signOut", "Sign out")}

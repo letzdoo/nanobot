@@ -90,6 +90,19 @@ test("preset summary keeps settings visible across widths and About layout reser
           expect.soft(await height("OpenAI"), `${surface} at ${width}px`).toBe(await height("Anthropic"));
         }
       }
+
+      await page.getByRole("button", { name: "Manage providers" }).click();
+      await page.getByRole("button", { name: "GitHub Copilot" }).click();
+      const account = page.getByRole("dialog", { name: "GitHub Copilot" });
+      const status = account.getByText("Signed in", { exact: true });
+      const actions = account.getByRole("button", { name: /^(Sign out|Sign in again)$/ });
+      await expect(actions).toHaveCount(2);
+      const centers = await status.or(actions).evaluateAll(items => items.map(item => {
+        const rect = item.getBoundingClientRect();
+        return rect.y + rect.height / 2;
+      }));
+      expect(centers).toHaveLength(3);
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(1);
     } finally {
       await page.close();
     }

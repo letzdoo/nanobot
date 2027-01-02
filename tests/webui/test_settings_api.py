@@ -1362,8 +1362,20 @@ def test_provider_settings_builtin_advanced_and_oauth_rules(
             assert load_config(config_path).network.proxy == "http://127.0.0.1:7890"
 
     with monkeypatch.context() as mp:
+        config = Config()
+        config.network.proxy = "http://127.0.0.1:7890"
+        config_path = _use_config(tmp_path, mp, "copilot_proxy", config)
+        payload = update_provider_settings({"provider": ["github_copilot"], "use_proxy": ["true"]})
+        copilot = next(row for row in payload["providers"] if row["name"] == "github_copilot")
+        assert copilot["advanced_fields"] == ["use_proxy"]
+        assert copilot["use_proxy"] is True
+        assert load_config(config_path).providers.github_copilot.use_proxy is True
+        with pytest.raises(WebUISettingsError, match="extra_body"):
+            update_provider_settings({"provider": ["github_copilot"], "extraBody": ["{}"]})
+
+    with monkeypatch.context() as mp:
         _use_config(tmp_path, mp, "oauth_readonly")
-        with pytest.raises(WebUISettingsError, match="only supports use_proxy and extra_body settings"):
+        with pytest.raises(WebUISettingsError, match="api_key is not supported"):
             update_provider_settings({"provider": ["openai_codex"], "apiKey": ["not-allowed"]})
 
 

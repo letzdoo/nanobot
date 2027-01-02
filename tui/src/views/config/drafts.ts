@@ -77,16 +77,14 @@ export function buildProviderUpdatePayload(
   draft: ProviderDraft,
 ): { ok: true; payload: Record<string, unknown> } | { ok: false; error: string } {
   if (provider.authType === "oauth") {
-    const body = parseOptionalJsonObject(draft.extraBody, "Extra body")
-    if (!body.ok) return body
-    return {
-      ok: true,
-      payload: {
-        provider: provider.name,
-        use_proxy: draft.useProxy,
-        extra_body: draft.extraBody.trim() ? JSON.stringify(body.value) : "",
-      },
+    const payload: Record<string, unknown> = { provider: provider.name }
+    if (provider.advancedFields.includes("use_proxy")) payload.use_proxy = draft.useProxy
+    if (provider.advancedFields.includes("extra_body")) {
+      const body = parseOptionalJsonObject(draft.extraBody, "Extra body")
+      if (!body.ok) return body
+      payload.extra_body = body.value ? JSON.stringify(body.value) : ""
     }
+    return { ok: true, payload }
   }
 
   const trimmedBase = draft.apiBase.trim()

@@ -363,7 +363,9 @@ def test_shared_proxy_validation_and_env_resolution(tmp_path, monkeypatch):
 
 
 def test_saved_oauth_proxy_opt_out_wins_over_environment(tmp_path, monkeypatch):
-    for alias, attribute in (("openaiCodex", "openai_codex"), ("xaiGrok", "xai_grok")):
+    for alias, attribute in (
+        ("openaiCodex", "openai_codex"), ("xaiGrok", "xai_grok"), ("githubCopilot", "github_copilot"),
+    ):
         for saved_opt_out in (True, False):
             case_dir = tmp_path / f"oauth_{alias}_{saved_opt_out}"
             case_dir.mkdir()

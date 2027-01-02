@@ -102,6 +102,7 @@ def _make_provider_core(
 
         provider = GitHubCopilotProvider(
             default_model=model, provider_name=provider_name,
+            proxy=proxy,
             model_api=setup.model_api,
         )
     elif backend == "anthropic":

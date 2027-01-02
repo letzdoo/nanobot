@@ -11,6 +11,8 @@ from nanobot.providers.request_overrides import (
     request_override_fields,
 )
 
+PROXY_BACKENDS = frozenset({"openai_compat", "anthropic", "openai_codex", "xai_grok", "github_copilot"})
+
 
 @dataclass(frozen=True)
 class ProviderRoute:
@@ -108,17 +110,9 @@ def resolve_provider_route(
     if preset.codex_fast_mode is not None and backend != "openai_codex":
         raise ValueError("Codex Fast mode is only supported by Codex presets.")
     provider_config = apply_request_overrides(provider_config, preset)
-    if (
-        provider_config
-        and provider_config.use_proxy
-        and backend not in {"openai_compat", "openai_codex", "xai_grok", "anthropic"}
-    ):
-        raise ValueError(
-            f"providers.{provider_name}.use_proxy is only supported for "
-            "OpenAI-compatible providers, Anthropic Messages, OpenAI Codex, and xAI Grok."
-        )
-
     if provider_config:
+        if provider_config.use_proxy and backend not in PROXY_BACKENDS:
+            raise ValueError(f"providers.{provider_name}.use_proxy is not supported by this provider.")
         config.network.resolve_proxy(provider_config.use_proxy)
 
     if backend == "azure_openai":

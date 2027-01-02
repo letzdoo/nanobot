@@ -207,10 +207,10 @@ def provider_logout(
 
 
 def _login_proxy(use_proxy: Callable[[ProvidersConfig], bool]) -> str | None:
-    from nanobot.config.loader import load_config, resolve_config_env_vars
+    from nanobot.config.loader import load_config
 
     try:
-        config = resolve_config_env_vars(load_config())
+        config = load_config()
         return config.network.resolve_proxy(use_proxy(config.providers))
     except ValueError as exc:
         console.print(f"[red]{exc}[/red]")
@@ -330,11 +330,13 @@ def _delete_oauth_files(token_path: Path, provider_label: str) -> None:
 
 
 def _login_github_copilot() -> None:
+    proxy = _login_proxy(lambda providers: providers.github_copilot.use_proxy)
     try:
         from nanobot.providers.github_copilot_provider import login_github_copilot
 
         console.print("[cyan]Starting GitHub Copilot device flow...[/cyan]\n")
         token = login_github_copilot(
+            proxy=proxy,
             print_fn=lambda s: console.print(s),
         )
         account = token.account_id or "GitHub"

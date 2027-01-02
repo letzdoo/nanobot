@@ -42,7 +42,7 @@ from nanobot.providers.registry import (
     find_by_name,
 )
 from nanobot.providers.request_overrides import apply_request_overrides, isolate_request_overrides
-from nanobot.providers.routing import resolve_automatic_model_api, resolve_model_api
+from nanobot.providers.routing import PROXY_BACKENDS, resolve_automatic_model_api, resolve_model_api
 from nanobot.runtime_admission import RuntimeAdmission
 from nanobot.webui import provider_connection, request_settings
 from nanobot.webui.settings_contracts import (
@@ -271,9 +271,8 @@ def _provider_advanced_field_names(spec: ProviderSpec) -> list[str]:
     if spec.backend in {"openai_compat", "anthropic", "bedrock", "openai_codex", "xai_grok"}:
         fields.append("extra_body")
     if spec.backend in {"openai_compat", "anthropic"}:
-        fields.extend(("extra_query", "use_proxy"))
-    adapter = oauth_provider_adapter(spec)
-    if adapter is not None and adapter.supports_proxy and "use_proxy" not in fields:
+        fields.append("extra_query")
+    if spec.backend in PROXY_BACKENDS:
         fields.append("use_proxy")
     if spec.backend == "bedrock":
         fields.extend(("region", "profile"))
@@ -1756,29 +1755,17 @@ def update_provider_settings(
             config.network.resolve_proxy(True)
         except ValueError as exc:
             raise WebUISettingsError(str(exc)) from None
-    if spec.is_oauth:
-        adapter = oauth_provider_adapter(spec)
-        if adapter is None or not adapter.supports_proxy:
-            raise WebUISettingsError("unknown provider")
-        unsupported = set(updates) - {"use_proxy", "extra_body"}
-        if unsupported:
-            raise WebUISettingsError(
-                "OAuth provider only supports use_proxy and extra_body settings"
-            )
-    else:
-        allowed = {
-            "api_key",
-            "api_base",
-            *_provider_advanced_field_names(spec),
-        }
+    allowed = set(_provider_advanced_field_names(spec))
+    if not spec.is_oauth:
+        allowed.update(("api_key", "api_base"))
         if spec.is_named_custom:
             allowed.add("display_name")
         if spec.provider_api_configurable:
             allowed.add("api")
-        unsupported = set(updates) - allowed
-        if unsupported:
-            field = sorted(unsupported)[0]
-            raise WebUISettingsError(f"{field} is not supported for this provider")
+    unsupported = set(updates) - allowed
+    if unsupported:
+        field = sorted(unsupported)[0]
+        raise WebUISettingsError(f"{field} is not supported for this provider")
 
     if "display_name" in updates:
         display_name = str(updates["display_name"] or "")
@@ -1838,7 +1825,6 @@ def login_oauth_provider(
     query: QueryParams,
     *,
     oauth_flows: WebUIOAuthFlowRegistry,
-    config_path: Path | None,
 ) -> dict[str, Any]:
     spec, adapter = _requested_oauth_provider(query, "login")
 
@@ -1846,7 +1832,7 @@ def login_oauth_provider(
         value = boolean_param(query, "remote_browser")
         return value if value is not None else False
 
-    return adapter.start_login(spec.name, config, config_path, remote_browser, oauth_flows)
+    return adapter.start_login(spec.name, config, remote_browser, oauth_flows)
 
 
 def complete_oauth_provider(

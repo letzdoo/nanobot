@@ -549,10 +549,12 @@ async def test_probe_model_reply_caps_tokens_clears_fallbacks_and_redacts_errors
     assert missing_preset["status"] == "error"
 
 
-def test_copilot_prompt_poll_and_owned_cancellation(monkeypatch):
+@pytest.mark.parametrize("use_proxy", [False, True])
+def test_copilot_prompt_poll_and_owned_cancellation(monkeypatch, use_proxy):
     stopped = threading.Event()
 
-    def login(*, on_authorization, cancelled, persist, **_kwargs):
+    def login(*, on_authorization, cancelled, persist, proxy, **_kwargs):
+        assert proxy == ("http://proxy.test:8080" if use_proxy else None)
         assert persist is False
         on_authorization("https://github.com/login/device", "ABCD-EFGH", 60)
         cancelled.wait(2)
@@ -561,10 +563,13 @@ def test_copilot_prompt_poll_and_owned_cancellation(monkeypatch):
 
     monkeypatch.setattr("nanobot.providers.github_copilot_oauth.login_github_copilot", login)
     registry = WebUIOAuthFlowRegistry()
-    payload = login_oauth_provider(
-        Config(), {"provider": ["github_copilot"]}, oauth_flows=registry,
-        config_path=None,
-    )
+    monkeypatch.delenv("UNSET_OPENAI_KEY", raising=False)
+    monkeypatch.setenv("COPILOT_PROXY_FOR_TEST", "http://proxy.test:8080")
+    config = Config()
+    config.providers.openai.api_key = "${UNSET_OPENAI_KEY}"
+    config.network.proxy = "${COPILOT_PROXY_FOR_TEST}"
+    config.providers.github_copilot.use_proxy = use_proxy
+    payload = login_oauth_provider(config, {"provider": ["github_copilot"]}, oauth_flows=registry)
     assert set(payload) == {
         "status", "provider", "flow_id", "authorization_url", "user_code",
         "expires_in", "completion_input",
@@ -606,16 +611,15 @@ def test_cancels_copilot_login_while_device_prompt_is_loading(monkeypatch, tmp_p
         get_token_path=lambda: tmp_path / "copilot.json", save=saved.append,
     ))
     registry = WebUIOAuthFlowRegistry()
-    kwargs = dict(oauth_flows=registry, config_path=None)
     query = {"provider": ["github_copilot"]}
     with ThreadPoolExecutor(max_workers=1) as pool:
-        started = pool.submit(login_oauth_provider, Config(), query, **kwargs)
+        started = pool.submit(login_oauth_provider, Config(), query, oauth_flows=registry)
         try:
             assert entered.wait(2)
             if action == "logout":
-                logout_oauth_provider(query, **kwargs, settings_payload=lambda **_: {})
+                logout_oauth_provider(query, oauth_flows=registry, config_path=None, settings_payload=lambda **_: {})
             else:
-                replacement = login_oauth_provider(Config(), query, **kwargs)
+                replacement = login_oauth_provider(Config(), query, oauth_flows=registry)
                 assert registry.get("github_copilot", replacement["flow_id"]) is not None
             with pytest.raises(WebUISettingsError, match="GitHub sign-in failed"):
                 started.result(timeout=1)
@@ -643,10 +647,7 @@ def test_failed_copilot_start_removes_registered_flow(monkeypatch):
     monkeypatch.setattr(registry, "register", capture)
     monkeypatch.setattr(GitHubCopilotOAuthFlow, "start", fail_start)
     with pytest.raises(WebUISettingsError, match="GitHub sign-in failed"):
-        login_oauth_provider(
-            Config(), {"provider": ["github_copilot"]}, oauth_flows=registry,
-            config_path=None,
-        )
+        login_oauth_provider(Config(), {"provider": ["github_copilot"]}, oauth_flows=registry)
     assert len(registered) == 1
     provider, flow_id, flow = registered[0]
     assert registry.get(provider, flow_id) is None

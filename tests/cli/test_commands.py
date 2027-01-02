@@ -877,6 +877,20 @@ def test_provider_login_proxy_resolution_and_flows(tmp_path: Path, monkeypatch) 
         assert callable(captured["prompt_fn"])
         assert "Hosted X Search is enabled automatically when the selected model supports it" in result.stdout
 
+    with monkeypatch.context() as mp:
+        mp.delenv("UNSET_OPENAI_KEY", raising=False)
+        config = Config()
+        config.providers.openai.api_key = "${UNSET_OPENAI_KEY}"
+        config.network.proxy = proxy
+        mp.setattr(loader, "load_config", lambda: config)
+        with patch("nanobot.providers.github_copilot_provider.login_github_copilot") as login:
+            login.return_value = SimpleNamespace(account_id="test")
+            for enabled in (False, True):
+                config.providers.github_copilot.use_proxy = enabled
+                result = runner.invoke(app, ["provider", "login", "github-copilot"])
+                assert result.exit_code == 0
+                assert login.call_args.kwargs["proxy"] == (proxy if enabled else None)
+
 
 def test_config_explicit_provider_matching_and_registry_defaults() -> None:
     for model, expected_provider in (
@@ -1096,8 +1110,13 @@ async def test_builtin_provider_model_prefixes_proxies_and_copilot_refresh() -> 
     with pytest.raises(ValueError, match=r"providers\.azure_openai\.use_proxy"):
         make_provider(azure_cfg)
 
-    with patch("nanobot.providers.openai_compat_provider.AsyncOpenAI"):
-        copilot = GitHubCopilotProvider(default_model="github-copilot/gpt-5.1")
+    copilot = make_provider(Config.model_validate({
+        "agents": {"defaults": {"provider": "github_copilot", "model": "github-copilot/gpt-5.1"}},
+        "network": {"proxy": proxy},
+        "providers": {"githubCopilot": {"useProxy": True}},
+    }))
+    assert isinstance(copilot, GitHubCopilotProvider)
+    assert copilot._proxy == proxy
     kwargs = copilot._build_kwargs(
         messages=[{"role": "user", "content": "hi"}],
         tools=None,

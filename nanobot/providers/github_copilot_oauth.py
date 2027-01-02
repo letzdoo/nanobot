@@ -12,7 +12,8 @@ from nanobot.providers.github_copilot_provider import login_github_copilot
 
 
 class GitHubCopilotOAuthFlow:
-    def __init__(self) -> None:
+    def __init__(self, *, proxy: str | None = None) -> None:
+        self._proxy = proxy
         self.authorization_url = ""
         self.user_code = ""
         self._deadline = time.monotonic() + 900
@@ -55,6 +56,7 @@ class GitHubCopilotOAuthFlow:
     def _run(self) -> None:
         try:
             self._token = login_github_copilot(
+                proxy=self._proxy,
                 print_fn=lambda _message: None,
                 on_authorization=self._authorize,
                 cancelled=self._cancelled,

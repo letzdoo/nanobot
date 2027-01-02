@@ -104,7 +104,7 @@ function rawSettingsFixture(overrides: Record<string, unknown> = {}): Record<str
         api: null,
         provider_api_configurable: false,
         codex_fast_mode_supported: false,
-        advanced_fields: [],
+        advanced_fields: ["use_proxy"],
         extra_headers: null,
         extra_body: null,
         extra_query: null,
@@ -825,7 +825,16 @@ describe("ConfigEditor WebUI-parity flows", () => {
 
       setup.mockInput.pressEnter()
       await flush(setup)
+      expect(setup.captureCharFrame()).toContain("Use shared proxy")
       setup.mockInput.pressArrow("down")
+      setup.mockInput.pressArrow("down")
+      setup.mockInput.pressEnter()
+      await flush(setup)
+      expect(mutations.find((m) => m.action === "settings.provider.update")?.payload).toEqual({
+        provider: "github_copilot", use_proxy: true,
+      })
+
+      setup.mockInput.pressArrow("up")
       setup.mockInput.pressEnter()
       await flush(setup)
       expect(openedUrls).toEqual(["https://github.com/login/device"])

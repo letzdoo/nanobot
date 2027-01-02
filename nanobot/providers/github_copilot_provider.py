@@ -80,6 +80,7 @@ def get_github_copilot_login_status() -> OAuthToken | None:
 def login_github_copilot(
     print_fn: Callable[[str], None] | None = None,
     *,
+    proxy: str | None = None,
     on_authorization: Callable[[str, str, int], None] | None = None,
     cancelled: threading.Event | None = None,
     open_browser: bool = True,
@@ -105,7 +106,7 @@ def login_github_copilot(
     access_token_url = _resolve("NANOBOT_GITHUB_ACCESS_TOKEN_URL", DEFAULT_GITHUB_ACCESS_TOKEN_URL)
     user_url = _resolve("NANOBOT_GITHUB_USER_URL", DEFAULT_GITHUB_USER_URL)
 
-    with httpx.Client(timeout=timeout, follow_redirects=True, trust_env=True) as client:
+    with httpx.Client(timeout=timeout, follow_redirects=True, proxy=proxy, trust_env=not proxy) as client:
         response = client.post(
             device_code_url,
             headers={"Accept": "application/json", "User-Agent": USER_AGENT},
@@ -205,6 +206,7 @@ class GitHubCopilotProvider(OpenAICompatProvider):
         default_model: str = "github-copilot/gpt-4.1",
         *,
         provider_name: str = "github_copilot",
+        proxy: str | None = None,
         model_api: ModelAPICapabilities | None = None,
     ):
         self._copilot_access_token: str | None = None
@@ -221,6 +223,7 @@ class GitHubCopilotProvider(OpenAICompatProvider):
             },
             spec=find_by_name("github_copilot"),
             provider_name=provider_name,
+            proxy=proxy,
             model_api=model_api,
         )
 
@@ -252,7 +255,7 @@ class GitHubCopilotProvider(OpenAICompatProvider):
 
             timeout = httpx.Timeout(20.0, connect=20.0)
             async with httpx.AsyncClient(
-                timeout=timeout, follow_redirects=True, trust_env=True
+                timeout=timeout, follow_redirects=True, proxy=self._proxy, trust_env=not self._proxy,
             ) as client:
                 response = await client.get(
                     _resolve("NANOBOT_COPILOT_TOKEN_URL", DEFAULT_COPILOT_TOKEN_URL),
@@ -376,10 +379,7 @@ def _fetch_github_copilot_models(proxy: str | None) -> tuple[ProviderModelSpec, 
         "Editor-Version": EDITOR_VERSION,
         "Editor-Plugin-Version": EDITOR_PLUGIN_VERSION,
     }
-    client_kwargs: dict[str, Any] = {"timeout": 20.0, "follow_redirects": True}
-    if proxy:
-        client_kwargs.update(proxy=proxy, trust_env=False)
-    with httpx.Client(**client_kwargs) as client:
+    with httpx.Client(timeout=20.0, follow_redirects=True, proxy=proxy, trust_env=not proxy) as client:
         exchange = client.get(
             _resolve("NANOBOT_COPILOT_TOKEN_URL", DEFAULT_COPILOT_TOKEN_URL),
             headers={**common_headers, "Authorization": f"token {github_token.access}"},

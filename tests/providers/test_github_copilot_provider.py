@@ -131,7 +131,8 @@ def test_provider_api_base_honors_env_override(monkeypatch):
     assert provider.api_base == "https://copilot-api.acme.ghe.com"
 
 
-def test_login_uses_enterprise_endpoint_overrides(monkeypatch):
+@pytest.mark.parametrize("proxy", [None, "http://proxy.test:8080"])
+def test_login_uses_enterprise_endpoint_overrides(monkeypatch, proxy):
     monkeypatch.setenv("NANOBOT_GITHUB_COPILOT_CLIENT_ID", "enterprise-client-id")
     monkeypatch.setenv("NANOBOT_GITHUB_DEVICE_CODE_URL", "https://ghe.example/login/device/code")
     monkeypatch.setenv(
@@ -156,7 +157,8 @@ def test_login_uses_enterprise_endpoint_overrides(monkeypatch):
 
     class FakeClient:
         def __init__(self, *args, **kwargs):
-            pass
+            assert kwargs.get("proxy") == proxy
+            assert kwargs.get("trust_env", True) is (proxy is None)
 
         def __enter__(self):
             return self
@@ -185,7 +187,7 @@ def test_login_uses_enterprise_endpoint_overrides(monkeypatch):
     monkeypatch.setattr(gc.httpx, "Client", FakeClient)
     monkeypatch.setattr(gc, "get_storage", lambda: SimpleNamespace(save=saved.append))
 
-    token = gc.login_github_copilot(print_fn=lambda _message: None)
+    token = gc.login_github_copilot(print_fn=lambda _message: None, proxy=proxy)
 
     assert token.access == "github-token"
     assert saved[0].account_id == "enterprise-user"
@@ -200,7 +202,8 @@ def test_login_uses_enterprise_endpoint_overrides(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_copilot_token_exchange_uses_enterprise_endpoint_override(monkeypatch):
+@pytest.mark.parametrize("proxy", [None, "http://proxy.test:8080"])
+async def test_copilot_token_exchange_uses_enterprise_endpoint_override(monkeypatch, proxy):
     monkeypatch.setenv(
         "NANOBOT_COPILOT_TOKEN_URL",
         "https://api.ghe.example/copilot_internal/v2/token",
@@ -218,7 +221,8 @@ async def test_copilot_token_exchange_uses_enterprise_endpoint_override(monkeypa
 
     class FakeAsyncClient:
         def __init__(self, *args, **kwargs):
-            pass
+            assert kwargs.get("proxy") == proxy
+            assert kwargs.get("trust_env", True) is (proxy is None)
 
         async def __aenter__(self):
             return self
@@ -232,7 +236,7 @@ async def test_copilot_token_exchange_uses_enterprise_endpoint_override(monkeypa
 
     monkeypatch.setattr(gc.httpx, "AsyncClient", FakeAsyncClient)
 
-    provider = gc.GitHubCopilotProvider()
+    provider = gc.GitHubCopilotProvider(proxy=proxy)
 
     assert await provider._get_copilot_access_token() == "copilot-token"
     assert calls[0][0] == "https://api.ghe.example/copilot_internal/v2/token"

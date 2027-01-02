@@ -1001,6 +1001,10 @@ describe("Settings providers", () => {
         advanced_fields: ["extra_body", "use_proxy"],
         extra_body: null,
       },
+      {
+        name: "github_copilot", label: "GitHub Copilot", configured: true, auth_type: "oauth",
+        oauth_login_supported: true, use_proxy: false, advanced_fields: ["use_proxy"],
+      },
     ];
     let payload: SettingsPayload = { ...base, providers };
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
@@ -1065,6 +1069,16 @@ describe("Settings providers", () => {
         20_000,
       ),
     );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Back to providers" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to providers" }));
+    fireEvent.click(screen.getByText("GitHub Copilot"));
+    fireEvent.click(screen.getByRole("button", { name: "Advanced options" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Use proxy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save provider" }));
+    await waitFor(() => expect(requestMutationMock).toHaveBeenCalledWith(
+      "settings.provider.update", { provider: "github_copilot", use_proxy: true }, 20_000,
+    ));
 
     resetProvidersView();
     let apiKeyPayload: SettingsPayload = { ...settingsPayload(), providers: [{

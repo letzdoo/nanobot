@@ -320,12 +320,7 @@ def login_oauth_provider(
     oauth_flows: WebUIOAuthFlowRegistry,
     config_path: Path | None = None,
 ) -> dict[str, Any]:
-    return models.login_oauth_provider(
-        _load_settings_config(config_path),
-        query,
-        oauth_flows=oauth_flows,
-        config_path=config_path,
-    )
+    return models.login_oauth_provider(_load_settings_config(config_path), query, oauth_flows=oauth_flows)
 
 
 def complete_oauth_provider(
